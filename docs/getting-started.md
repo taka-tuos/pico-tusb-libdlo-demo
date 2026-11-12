@@ -58,7 +58,7 @@ SDK が `picotool` を取得・ビルドするため、初回構成時にはネ�
 1. 実行用のホスト配線から外し、BOOTSEL を押しながら Pico W を PC に接続します。
 2. `build/pico_wifi_dlo_demo.uf2` を `RPI-RP2` ドライブにコピーします。
 3. PC から外し、モニター、DisplayLink、USB ホスト配線・給電を接続して起動します。
-4. UART の `display: uploading four RGB565 tiles`、続いて `display: tiles uploaded; scrolling background ready` を確認します。初期転送中は黒画面で、その後4枚の画像がタイル状に縦横スクロールします。
+4. UART の `display: uploading four RGB565 tiles`、続いて `display: tiles uploaded; uploading glyph atlas`、`display: glyph atlas uploaded; scrolling background ready` を確認します。初期転送中は黒画面で、その後4枚の画像がタイル状に縦横スクロールします。
 5. `wifi: IPv4 ...` が出たら、同じ LAN の PC から `ping <表示されたIP>` を実行します。本体 LED も確認できます。
 
 AP のクライアント間通信制限などで ping が通らない場合があります。SSID は 2.4 GHz のものを使ってください。UART にはリンク状態の数値と接続失敗を出力しますが、パスワードは出しません。
@@ -72,15 +72,15 @@ DisplayLink は同時に 1 台だけ使います。描画エラー後はアダ�
 時間ベースで移動し、フレームごとの固定待機は入れません。更新頻度を上げても移動速度は変わりません。元画像の境界はそのまま見えます。
 背景キャッシュ・差分更新・ポリゴン描画は使いません。旧カラーバーの描画処理はホストの `scene_preview` に残しています。
 
-DisplayLink側の表示A/Bは `0x000000` / `0x096000`、256×256アトラスは `0x12c000` に置きます。
-合計 `0x14c000`（1,359,872 bytes）。裏面を完成させて表示アドレスを切り替えますが、vblank同期やティアリング解消は保証しません。
+DisplayLink側の表示A/Bは `0x000000` / `0x096000`、256×256の画像アトラスは `0x12c000`、128×64のグリフアトラスは `0x14c000` に置きます。
+合計 `0x150000`（1,376,256 bytes）。裏面を完成させて表示アドレスを切り替えますが、vblank同期やティアリング解消は保証しません。
 アプリの容量上限は既定2 MiBで、必要ならCMakeの `-DDEMO_DISPLAY_MEMORY_BYTES=<bytes>` で指定します。
 これは実測容量ではありません。アダプターの使用可能容量に合わせて設定してください。必要量を下回る場合は描画を開始しません。
 
 素材配列128 KiBはPicoのフラッシュに置き、初回は512 bytesの作業行だけをRGBXへ展開して転送します。
 固定libdloのRGB565入力経路で緑の下位ビットが変わるため、行アップロードAPIを使用しています。
-8行ずつの初期転送、描画中の各タイルの間、USB転送待機中にUSB/Wi-Fiの処理を継続します。
-再接続時は素材も再転送します。USB障害・転送中の抜去への回復性は実機未確認です。
+画像は8行ずつ、グリフは1文字ずつ初期転送します。描画中の各タイル・文字の間、USB転送待機中もUSB/Wi-Fiの処理を継続します。
+再接続時は画像・グリフとも再転送します。USB障害・転送中の抜去への回復性は実機未確認です。
 
 ## FPS・フレーム時間表示
 
@@ -98,6 +98,11 @@ flushは最後の非同期転送完了やモニター表示完了を待たない
 
 フォントは固定サブモジュール `third_party/bite` の `bite8x8-us.bin` からASCII部分1 KiBをビルド時にC配列化します。
 通常ビルドにPython等は不要です。ライセンスは同サブモジュールの `LICENSE`（MIT）を参照してください。
+初期化時だけ128字を黒 `0x0000`・白 `0xffff` のRGB565へ展開し、16列×8行のグリフアトラス（16 KiB）へ転送します。
+Picoには1文字分128 bytesの作業領域だけを持ち、128字全体のRGB565配列は置きません。
+黒・白の二色は固定libdloのRGB565入力経路でも変化しないので、グリフはRGB565形式で転送します。
+表示中はビット列の読出しや文字用fillをせず、8×8の不透明Blitを24文字×2行、計48回実行します。
+余白も黒い空白グリフでコピーするため、別途パネルをfillする必要はありません。文字のBlit時間も計測に含まれます。
 
 ## 実機なしの描画テストとプレビュー
 
@@ -121,7 +126,7 @@ ctest --test-dir build-host --output-on-failure
 PPM は対応する画像ビューアーで開けます。背景プレビューは同じタイル配置・クリッピング処理とRGB565素材を使い、色の丸めも反映します。プレビューのフレーム時間は指定値（省略時16,667 us）であり、ホスト描画の測定値ではありません。0を指定すると初回の未測定表示になります。
 背景テストは代表的な正負の座標、タイル・マップ境界、32 bit整数の両端について、全画素を独立した参照計算と比較します。
 被覆の漏れ・重複、矩形範囲、コピー失敗の伝播、RGB565全65,536色の展開・復元も確認します。
-FPS表示のテストでは単位・丸め、初回表示、bite字形の向き、黒背景、失敗の伝播を確認します。旧シーンとUSB記述子のテストも維持しています。Releaseビルドでもチェックは有効です。
+FPS表示のテストでは単位・丸め、初回表示、RGB565グリフと字形の向き、アトラス範囲、48セルの被覆、空白による黒背景、失敗の伝播を確認します。旧シーンとUSB記述子のテストも維持しています。Releaseビルドでもチェックは有効です。
 USBコマンドの送信、アトラスの実機配置、ページ切替、モニター互換性、無線通信そのものはこのテストの対象外です。
 
 ## 描画デモ用の画像素材
@@ -180,9 +185,10 @@ FPS表示の組込みと検証範囲は [FPS・フレーム時間表示の検証
 ```text
 display: opened bulk OUT dev=1 ep=01 packet=64
 display: claimed; requesting 640x480@60
-display: pages + atlas use 1359872 bytes (configured ceiling 2097152)
+display: pages + atlas use 1376256 bytes (configured ceiling 2097152)
 display: uploading four RGB565 tiles
-display: tiles uploaded; scrolling background ready
+display: tiles uploaded; uploading glyph atlas
+display: glyph atlas uploaded; scrolling background ready
 ```
 
 - `no bulk OUT endpoint ...`：記述子の構成・長さが想定内かを調べます。今回の USB-RGB/D の実際の記述子は未取得です。

@@ -10,7 +10,7 @@
 - [描画デモ用画像素材の変換・検証結果](image-assets-validation.md)：下寄せ切り出し、RGB565データとPNGの一致、再生成・コンパイル確認
 - [背景スクロールの実装・検証結果](background-scroll-validation.md)：画像タイルの組込み、画素テスト、ARMビルド、実機未確認事項
 
-- [FPS・フレーム時間表示の検証結果](frame-stats-validation.md)：biteフォント、計測区間、ホストテスト、ARMビルド
+- [FPS・フレーム時間表示の検証結果](frame-stats-validation.md)：biteのRGB565グリフアトラス・Blit、計測区間、ホストテスト、ARMビルド
 
 このフォルダには実施した調査・検証の条件、結果、考察、未確認事項を記録します。計画は `docs/` 側の別文書に置き、対応する計画があれば結果文書からリンクします。
 
