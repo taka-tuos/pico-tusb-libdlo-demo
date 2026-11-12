@@ -15,23 +15,25 @@ void frame_stats_format(uint32_t previous_us, char lines[2][FRAME_STATS_COLS + 1
              (unsigned long)(previous_us / 1000u), (unsigned long)(previous_us % 1000u));
 }
 
-bool frame_stats_draw(scene_fill_fn fill, void *ctx, uint32_t previous_us) {
-    if (!fill || !fill(ctx, 0, 0, FRAME_STATS_WIDTH, FRAME_STATS_HEIGHT, 0)) return false;
+bool frame_stats_glyph(unsigned code, uint16_t pixels[64]) {
+    if (code >= FRAME_STATS_GLYPH_COUNT || !pixels) return false;
+    for (unsigned y = 0; y < 8; ++y)
+        for (unsigned x = 0; x < 8; ++x)
+            pixels[y * 8u + x] = (bite_ascii[code * 8u + y] & (0x80u >> x)) ? 0xffff : 0;
+    return true;
+}
+
+bool frame_stats_draw(frame_stats_blit_fn blit, void *ctx, uint32_t previous_us) {
+    if (!blit) return false;
     char lines[2][FRAME_STATS_COLS + 1];
     frame_stats_format(previous_us, lines);
     for (unsigned line = 0; line < 2; ++line) {
-        for (unsigned col = 0; lines[line][col]; ++col) {
-            unsigned c = (unsigned char)lines[line][col];
-            for (unsigned y = 0; y < 8; ++y) {
-                uint8_t bits = bite_ascii[c * 8u + y]; /* ASCII, MSB is leftmost. */
-                for (unsigned x = 0; x < 8;) {
-                    if (!(bits & (0x80u >> x))) { ++x; continue; }
-                    unsigned start = x++;
-                    while (x < 8 && (bits & (0x80u >> x))) ++x;
-                    if (!fill(ctx, col * 8u + start, line * 8u + y, x - start, 1, 0xffffff))
-                        return false;
-                }
-            }
+        bool padding = false;
+        for (unsigned col = 0; col < FRAME_STATS_COLS; ++col) {
+            if (!padding && !lines[line][col]) padding = true;
+            unsigned c = padding ? ' ' : (unsigned char)lines[line][col];
+            if (!blit(ctx, (c % 16u) * 8u, (c / 16u) * 8u, col * 8u, line * 8u))
+                return false;
         }
     }
     return true;

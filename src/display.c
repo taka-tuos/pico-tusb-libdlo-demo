@@ -13,8 +13,8 @@ static uint8_t display_addr;
 static uint8_t pending_addr;
 static bool detached;
 static bool faulted;
-static dlo_view_t pages[2], atlas;
-static unsigned back_page, upload_tile, upload_row;
+static dlo_view_t pages[2], atlas, glyph_atlas;
+static unsigned back_page, upload_tile, upload_row, upload_glyph;
 static uint64_t animation_start_ms;
 static uint64_t previous_submit_us;
 static uint32_t previous_frame_us;
@@ -33,15 +33,18 @@ static bool prepare_views(void) {
     if (!mode || mode->view.width != SCENE_WIDTH ||
         mode->view.height != SCENE_HEIGHT || mode->view.bpp != 16) return false;
     const uint32_t page_bytes = SCENE_WIDTH * SCENE_HEIGHT * 2u;
-    const uint32_t end = page_bytes * 2u + 256u * 256u * 2u;
+    const uint32_t glyph_base = page_bytes * 2u + 256u * 256u * 2u;
+    const uint32_t end = glyph_base + FRAME_STATS_ATLAS_WIDTH * FRAME_STATS_ATLAS_HEIGHT * 2u;
     if (end > DEMO_DISPLAY_MEMORY_BYTES || end > dlo_get_memory(display)) return false;
     pages[0] = mode->view;
     pages[0].base = 0;
     pages[1] = pages[0];
     pages[1].base = page_bytes;
     atlas = (dlo_view_t){.width=256, .height=256, .bpp=16, .base=page_bytes*2u};
+    glyph_atlas = (dlo_view_t){.width=FRAME_STATS_ATLAS_WIDTH,
+        .height=FRAME_STATS_ATLAS_HEIGHT, .bpp=16, .base=glyph_base};
     back_page = 1;
-    upload_tile = upload_row = 0;
+    upload_tile = upload_row = upload_glyph = 0;
     printf("display: pages + atlas use %lu bytes (configured ceiling %lu)\n",
            (unsigned long)end, (unsigned long)DEMO_DISPLAY_MEMORY_BYTES);
     return dlo_fill_rect(display, &pages[0], NULL, DLO_RGB(0,0,0)) == dlo_ok &&
@@ -70,11 +73,28 @@ static bool upload_step(void) {
         upload_row = 0;
         ++upload_tile;
     }
-    if (upload_tile == DEMO_TILE_COUNT) {
+    if (upload_tile == DEMO_TILE_COUNT)
+        puts("display: tiles uploaded; uploading glyph atlas");
+    return true;
+}
+
+/* Expand and upload each RGB565 glyph only during initialization. */
+static bool upload_glyph_step(void) {
+    service();
+    if (detached) return false;
+    uint16_t pixels[64];
+    if (!frame_stats_glyph(upload_glyph, pixels)) return false;
+    /* Only 0x0000/0xffff: the pinned RGB565 reader preserves both exactly. */
+    dlo_fbuf_t bmp = {.width=8, .height=8, .fmt=dlo_pixfmt_rgb565,
+        .base=pixels, .stride=8};
+    dlo_dot_t dest = {.x=(upload_glyph % 16u)*8u, .y=(upload_glyph / 16u)*8u};
+    if (dlo_copy_host_bmp(display, (dlo_bmpflags_t){0}, &bmp, &glyph_atlas, &dest) != dlo_ok ||
+        dlo_flush_usb(display, true) != dlo_ok) return false;
+    if (++upload_glyph == FRAME_STATS_GLYPH_COUNT) {
         previous_submit_us = 0;
         previous_frame_us = 0;
         animation_start_ms = time_us_64() / 1000u;
-        puts("display: tiles uploaded; scrolling background ready");
+        puts("display: glyph atlas uploaded; scrolling background ready");
     }
     return true;
 }
@@ -91,13 +111,13 @@ static bool blit(void *ctx, unsigned tile, unsigned sx, unsigned sy,
     return dlo_copy_rect(display, &atlas, &src, &pages[back_page], &dest) == dlo_ok;
 }
 
-static bool text_fill(void *ctx, unsigned x, unsigned y, unsigned w, unsigned h, uint32_t rgb) {
+static bool text_blit(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned dy) {
     (void)ctx;
     service();
     if (detached) return false;
-    dlo_rect_t rect = {.origin={(int32_t)x, (int32_t)y}, .width=w, .height=h};
-    return dlo_fill_rect(display, &pages[back_page], &rect,
-        DLO_RGB(rgb >> 16, rgb >> 8, rgb)) == dlo_ok;
+    dlo_rect_t src = {.origin={(int32_t)sx, (int32_t)sy}, .width=8, .height=8};
+    dlo_dot_t dest = {.x=(int32_t)dx, .y=(int32_t)dy};
+    return dlo_copy_rect(display, &glyph_atlas, &src, &pages[back_page], &dest) == dlo_ok;
 }
 
 /* Defer synchronous libdlo calls until after tuh_task() returns. */
@@ -176,6 +196,13 @@ void display_task(bool online) {
         }
         return;
     }
+    if (display && !faulted && upload_glyph < FRAME_STATS_GLYPH_COUNT) {
+        if (!upload_glyph_step()) {
+            puts("display: glyph upload failed; reconnect adapter or reset Pico");
+            faulted = true;
+        }
+        return;
+    }
     if (display && !faulted) {
         /* Uncapped rendering; USB backpressure controls throughput.
          * Keep motion time-based: 40 px/s horizontally, 25 px/s vertically. */
@@ -184,7 +211,7 @@ void display_task(bool online) {
         bool ok = background_draw(blit, NULL,
             (int32_t)((elapsed / 25u) % BACKGROUND_WIDTH),
             (int32_t)((elapsed / 40u) % BACKGROUND_HEIGHT));
-        if (ok) ok = frame_stats_draw(text_fill, NULL, previous_frame_us);
+        if (ok) ok = frame_stats_draw(text_blit, NULL, previous_frame_us);
         if (ok && !detached) ok = dlo_set_view_base(display, pages[back_page].base) == dlo_ok;
         else ok = false;
         if (ok) ok = dlo_flush_usb(display, true) == dlo_ok;

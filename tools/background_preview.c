@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <limits.h>
+static uint16_t glyph_atlas[FRAME_STATS_ATLAS_HEIGHT][FRAME_STATS_ATLAS_WIDTH];
 static unsigned char pixels[SCENE_HEIGHT][SCENE_WIDTH][3];
 static bool blit(void *ctx, unsigned tile, unsigned sx, unsigned sy,
                  unsigned dx, unsigned dy, unsigned w, unsigned h) {
@@ -19,10 +20,11 @@ static bool blit(void *ctx, unsigned tile, unsigned sx, unsigned sy,
     }
     return true;
 }
-static bool fill(void *ctx, unsigned x, unsigned y, unsigned w, unsigned h, uint32_t rgb) {
+static bool text_blit(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned dy) {
     (void)ctx;
-    for (unsigned j=y; j<y+h; ++j) for (unsigned i=x; i<x+w; ++i) {
-        pixels[j][i][0]=rgb>>16; pixels[j][i][1]=rgb>>8; pixels[j][i][2]=rgb;
+    for (unsigned y=0; y<8; ++y) for (unsigned x=0; x<8; ++x) {
+        unsigned char v = glyph_atlas[sy+y][sx+x] ? 255 : 0;
+        pixels[dy+y][dx+x][0]=v; pixels[dy+y][dx+x][1]=v; pixels[dy+y][dx+x][2]=v;
     }
     return true;
 }
@@ -42,8 +44,14 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: %s output.ppm [scroll_x] [scroll_y] [previous_frame_us]\n", argv[0]);
         return 1;
     }
+    for (unsigned c=0; c<FRAME_STATS_GLYPH_COUNT; ++c) {
+        uint16_t glyph[64];
+        if (!frame_stats_glyph(c, glyph)) return 1;
+        for (unsigned row=0; row<8; ++row) for (unsigned col=0; col<8; ++col)
+            glyph_atlas[(c/16)*8+row][(c%16)*8+col]=glyph[row*8+col];
+    }
     if (!background_draw(blit, NULL, x, y) ||
-        !frame_stats_draw(fill, NULL, (uint32_t)frame_us)) return 1;
+        !frame_stats_draw(text_blit, NULL, (uint32_t)frame_us)) return 1;
     FILE *out = fopen(argv[1], "wb");
     if (!out) { perror(argv[1]); return 1; }
     bool ok = fprintf(out, "P6\n%u %u\n255\n", SCENE_WIDTH, SCENE_HEIGHT) > 0;
