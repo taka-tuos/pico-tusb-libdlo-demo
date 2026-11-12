@@ -9,6 +9,8 @@ fill の実現性は [当初の調査結果](results/rendering-demo-feasibility.
 
 画像素材の形式と再生成は [画像素材の手順](image-assets.md)、素材準備の確認内容は [変換・検証結果](results/image-assets-validation.md) を参照。
 
+背景部分に対応する [実装・検証記録](results/background-scroll-validation.md) を別文書に置く。
+
 ## 初期仕様
 
 - 既存デモを残し、ビルド時の選択で「ポリゴン」「背景スクロール」「合成」を選べる構成を目指す。選択設定は実装時に手順へ記載する。

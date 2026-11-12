@@ -1,6 +1,6 @@
 # Pico W + tusb_libdlo + Wi-Fi
 
-Raspberry Pi Pico W (RP2040) / pico-sdk / C で、DisplayLink の RGB565 描画と Wi-Fi 接続を試す趣味プロジェクトです。実機なしで描画テストと画像プレビューも実行できます。
+Raspberry Pi Pico W (RP2040) / pico-sdk / C で、DisplayLink の RGB565 描画と Wi-Fi 接続を試す趣味プロジェクトです。128×128の画像タイルを画面外からBlitして背景をスクロールします。実機なしで描画テストと画像プレビューも実行できます。
 
 - [ドキュメント目次](docs/README.md)
 - [セットアップと使い方](docs/getting-started.md)：配線、Wi-Fi 設定、ビルド、書き込み、ホストテスト
