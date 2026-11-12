@@ -6,6 +6,7 @@
 #include "dlo_usb.h"
 #include "network.h"
 #include "background.h"
+#include "frame_stats.h"
 
 static dlo_dev_t display;
 static uint8_t display_addr;
@@ -15,6 +16,8 @@ static bool faulted;
 static dlo_view_t pages[2], atlas;
 static unsigned back_page, upload_tile, upload_row;
 static uint64_t animation_start_ms;
+static uint64_t previous_submit_us;
+static uint32_t previous_frame_us;
 /* Conservative application ceiling; libdlo's reported size is not a probe. */
 #ifndef DEMO_DISPLAY_MEMORY_BYTES
 #define DEMO_DISPLAY_MEMORY_BYTES 2097152u
@@ -68,6 +71,8 @@ static bool upload_step(void) {
         ++upload_tile;
     }
     if (upload_tile == DEMO_TILE_COUNT) {
+        previous_submit_us = 0;
+        previous_frame_us = 0;
         animation_start_ms = time_us_64() / 1000u;
         puts("display: tiles uploaded; scrolling background ready");
     }
@@ -84,6 +89,15 @@ static bool blit(void *ctx, unsigned tile, unsigned sx, unsigned sy,
                       .width=w, .height=h};
     dlo_dot_t dest = {.x=(int32_t)dx, .y=(int32_t)dy};
     return dlo_copy_rect(display, &atlas, &src, &pages[back_page], &dest) == dlo_ok;
+}
+
+static bool text_fill(void *ctx, unsigned x, unsigned y, unsigned w, unsigned h, uint32_t rgb) {
+    (void)ctx;
+    service();
+    if (detached) return false;
+    dlo_rect_t rect = {.origin={(int32_t)x, (int32_t)y}, .width=w, .height=h};
+    return dlo_fill_rect(display, &pages[back_page], &rect,
+        DLO_RGB(rgb >> 16, rgb >> 8, rgb)) == dlo_ok;
 }
 
 /* Defer synchronous libdlo calls until after tuh_task() returns. */
@@ -107,7 +121,7 @@ bool display_init(void) {
 }
 
 void display_task(bool online) {
-    (void)online; /* Wi-Fi status remains on UART/LED; this demo draws only the background. */
+    (void)online; /* Wi-Fi status remains on UART/LED; status is independent of the performance overlay. */
     tuh_task();
     if (detached) {
         dlo_release_device(display);
@@ -165,10 +179,12 @@ void display_task(bool online) {
     if (display && !faulted) {
         /* Uncapped rendering; USB backpressure controls throughput.
          * Keep motion time-based: 40 px/s horizontally, 25 px/s vertically. */
-        uint64_t elapsed = time_us_64() / 1000u - animation_start_ms;
+        uint64_t frame_start = time_us_64();
+        uint64_t elapsed = frame_start / 1000u - animation_start_ms;
         bool ok = background_draw(blit, NULL,
             (int32_t)((elapsed / 25u) % BACKGROUND_WIDTH),
             (int32_t)((elapsed / 40u) % BACKGROUND_HEIGHT));
+        if (ok) ok = frame_stats_draw(text_fill, NULL, previous_frame_us);
         if (ok && !detached) ok = dlo_set_view_base(display, pages[back_page].base) == dlo_ok;
         else ok = false;
         if (ok) ok = dlo_flush_usb(display, true) == dlo_ok;
@@ -176,6 +192,12 @@ void display_task(bool online) {
             puts("display: draw failed; reconnect adapter or reset Pico");
             faulted = true;
         } else {
+            /* Completed submission intervals include text rendering and USB
+             * backpressure, plus the outer polling between frames. Not scanout time. */
+            uint64_t now = time_us_64();
+            uint64_t duration = now - (previous_submit_us ? previous_submit_us : frame_start);
+            previous_frame_us = duration > UINT32_MAX ? UINT32_MAX : (uint32_t)duration;
+            previous_submit_us = now;
             back_page ^= 1u;
         }
     }
