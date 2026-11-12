@@ -128,4 +128,4 @@ display: ready (640x480 request)
 - `claim failed ...`：claim 処理の失敗です。直前の endpoint ログも確認してください。endpoint が開いていてもメモリ確保などで失敗する場合があります。
 - `mode failed: ...`：claim 後のモード設定の失敗です。エラー番号と説明を含むログを確認します。
 
-この修正の確認範囲と未確認事項は [USB-RGB/D 接続失敗の調査・修正結果](results/usb-rgb-d-claim.md) を参照してください。
+2026-11-12 にユーザーから修正後の USB-RGB/D で画面表示できたとの報告がありました。Wi-Fi 併用や抜き差しなどは未確認です。確認範囲と未確認事項は [USB-RGB/D 接続失敗の調査・修正結果](results/usb-rgb-d-claim.md) を参照してください。

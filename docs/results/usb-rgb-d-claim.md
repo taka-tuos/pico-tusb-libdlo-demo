@@ -29,8 +29,12 @@ display: claim/mode failed; reconnect adapter or reset Pico
 - 模擬記述子により、HID 記述子なしの 25 バイト構成、追加記述子・IN endpoint の読み飛ばし、interrupt / 非 vendor / 非選択 alternate setting の除外、切り詰め・不正な長さの拒否を確認。実機から採取した記述子によるテストではない。
 - pico-sdk 2.3.1 / Arm GNU Toolchain 15.2.1、Pico W / Release で `cmake -S . -B build -DPICO_BOARD=pico_w -DCMAKE_BUILD_TYPE=Release` と `cmake --build build -j4` が成功。ELF / UF2 を生成。依存由来の警告は残る。
 
+## ユーザーによる実機確認
+
+2026-11-12、上記修正後にユーザーから「ok映りました」と報告があり、USB-RGB/D（報告済み VID:PID `17e9:0151`）で画面表示できたことを確認した。対象の修正コミットは `848b08f`。これはユーザーによる実機確認であり、エージェントが実機を操作した結果ではない。
+
 ## 未確認事項
 
-USB-RGB/D 実機での claim 成功、モード設定、画面出力、Wi-Fi 併用、抜き差しは未確認。claim は内部でも EDID の優先モードへの設定を試みるため、ログの `claimed` は映像出力の成功を保証しない。修正版を書き込んだ実機のログで追加の切り分けが必要。
+修正後の UART ログと実機の configuration 記述子は未取得。表示内容の詳細、実際の解像度・リフレッシュレート、Wi-Fi 併用、抜き差し、長時間動作は未確認。
 
 [セットアップ・実機確認手順](../getting-started.md#usb-rgbd-の-claim-失敗を調べる) · [結果の目次](README.md)
