@@ -1,0 +1,92 @@
+{
+  "tile_size": [
+    128,
+    128
+  ],
+  "format": "RGB565",
+  "quantization": "truncate R/B to 5 bits, G to 6 bits; no dithering",
+  "resize_filter": "Lanczos",
+  "alpha_background": "#000000",
+  "tiles": [
+    {
+      "id": 0,
+      "name": "avatar",
+      "source": "_images/LvKaLRDz_400x400.jpg",
+      "source_sha256": "93f52b8262526c8f6fb34ef54799da66252d96a3a24eb9167efa09d871ce5f12",
+      "source_size": [
+        399,
+        399
+      ],
+      "crop_xywh": [
+        0,
+        0,
+        399,
+        399
+      ],
+      "atlas_xy": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1,
+      "name": "cat_light",
+      "source": "_images/image (19).png",
+      "source_sha256": "8f8e8c60749e514c59edac0d228a7f2828a2dc0ba74efce670723a8faa1a1564",
+      "source_size": [
+        512,
+        512
+      ],
+      "crop_xywh": [
+        0,
+        0,
+        512,
+        512
+      ],
+      "atlas_xy": [
+        128,
+        0
+      ]
+    },
+    {
+      "id": 2,
+      "name": "cat_dark",
+      "source": "_images/image (5).png",
+      "source_sha256": "ab8b8b661751ab8231ff5de79d8808b1b0125b001250659a793b04979546ebfa",
+      "source_size": [
+        512,
+        512
+      ],
+      "crop_xywh": [
+        0,
+        0,
+        512,
+        512
+      ],
+      "atlas_xy": [
+        0,
+        128
+      ]
+    },
+    {
+      "id": 3,
+      "name": "cpu",
+      "source": "_images/bf8a0922b6dbc71a.png",
+      "source_sha256": "8f12ae5ec93e70921093e713ed735d132fb164f0bdcc292e51ccf1546b3c34c0",
+      "source_size": [
+        960,
+        1280
+      ],
+      "crop_xywh": [
+        0,
+        320,
+        960,
+        960
+      ],
+      "atlas_xy": [
+        128,
+        128
+      ]
+    }
+  ]
+}
