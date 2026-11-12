@@ -6,6 +6,7 @@
 #include "dlo_usb.h"
 #include "network.h"
 #include "background.h"
+#include "cube.h"
 #include "frame_stats.h"
 
 static dlo_dev_t display;
@@ -111,6 +112,15 @@ static bool blit(void *ctx, unsigned tile, unsigned sx, unsigned sy,
     return dlo_copy_rect(display, &atlas, &src, &pages[back_page], &dest) == dlo_ok;
 }
 
+static bool polygon_fill(void *ctx, unsigned x, unsigned y, unsigned w, unsigned h, uint32_t rgb) {
+    (void)ctx;
+    service();
+    if (detached) return false;
+    dlo_rect_t rect = {.origin={(int32_t)x, (int32_t)y}, .width=w, .height=h};
+    return dlo_fill_rect(display, &pages[back_page], &rect,
+        DLO_RGB(rgb >> 16, rgb >> 8, rgb)) == dlo_ok;
+}
+
 static bool text_blit(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned dy) {
     (void)ctx;
     service();
@@ -211,6 +221,7 @@ void display_task(bool online) {
         bool ok = background_draw(blit, NULL,
             (int32_t)((elapsed / 25u) % BACKGROUND_WIDTH),
             (int32_t)((elapsed / 40u) % BACKGROUND_HEIGHT));
+        if (ok) ok = cube_draw(polygon_fill, NULL, (uint32_t)(elapsed % 180000u));
         if (ok) ok = frame_stats_draw(text_blit, NULL, previous_frame_us);
         if (ok && !detached) ok = dlo_set_view_base(display, pages[back_page].base) == dlo_ok;
         else ok = false;
