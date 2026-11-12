@@ -1,0 +1,19 @@
+#ifndef DEMO_LWIPOPTS_H
+#define DEMO_LWIPOPTS_H
+#define NO_SYS 1
+#define LWIP_SOCKET 0
+#define LWIP_NETCONN 0
+#define LWIP_DHCP 1
+#define LWIP_DNS 0
+#define LWIP_TCP 0
+#define LWIP_UDP 1
+#define LWIP_ICMP 1
+#define LWIP_RAW 0
+#define MEM_ALIGNMENT 4
+#define MEM_SIZE 4000
+#define PBUF_POOL_SIZE 8
+#define LWIP_NETIF_STATUS_CALLBACK 1
+#define LWIP_NETIF_LINK_CALLBACK 1
+#define LWIP_NETIF_HOSTNAME 1
+#define LWIP_TIMEVAL_PRIVATE 0
+#endif
