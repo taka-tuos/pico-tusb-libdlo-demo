@@ -62,6 +62,8 @@ void display_task(bool online) {
             return;
         }
         display = dlo_claim_first_device((dlo_claim_t){0}, 1000);
+        /* The upstream mode table requires bpp=24 for lookup; the scanout
+         * option converts the selected mode to RGB565 (16 bpp). */
         dlo_mode_t mode = {
             .view = {.width = SCENE_WIDTH, .height = SCENE_HEIGHT, .bpp = 24, .base = 0},
             .refresh = 60

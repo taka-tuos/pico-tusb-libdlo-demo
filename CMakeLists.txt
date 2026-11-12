@@ -38,6 +38,8 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 17)
 pico_sdk_init()
+# Use RGB565 scanout, including when reconfiguring an existing build directory.
+set(TUSB_LIBDLO_16BPP_SCANOUT ON CACHE BOOL "Use RGB565 DisplayLink scanout" FORCE)
 add_subdirectory(third_party/tusb_libdlo/src)
 add_executable(pico_wifi_dlo_demo src/main.c src/display.c src/network.c src/scene.c)
 target_include_directories(pico_wifi_dlo_demo PRIVATE src config)
