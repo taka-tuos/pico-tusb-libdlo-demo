@@ -14,6 +14,6 @@ int main(void) {
     while (true) {
         network_task();
         display_task(network_online());
-        sleep_ms(1);
+        tight_loop_contents();
     }
 }

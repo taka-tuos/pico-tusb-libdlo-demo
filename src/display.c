@@ -12,7 +12,6 @@ static uint8_t display_addr;
 static uint8_t pending_addr;
 static bool detached;
 static bool faulted;
-static absolute_time_t next_frame;
 static dlo_view_t pages[2], atlas;
 static unsigned back_page, upload_tile, upload_row;
 static uint64_t animation_start_ms;
@@ -70,7 +69,6 @@ static bool upload_step(void) {
     }
     if (upload_tile == DEMO_TILE_COUNT) {
         animation_start_ms = time_us_64() / 1000u;
-        next_frame = get_absolute_time();
         puts("display: tiles uploaded; scrolling background ready");
     }
     return true;
@@ -164,10 +162,9 @@ void display_task(bool online) {
         }
         return;
     }
-    if (display && !faulted && time_reached(next_frame)) {
-        /* Time-based motion: 40 px/s horizontally, 25 px/s vertically.
-         * Schedule from the start; slow frames are never replayed to catch up. */
-        next_frame = make_timeout_time_ms(100);
+    if (display && !faulted) {
+        /* Uncapped rendering; USB backpressure controls throughput.
+         * Keep motion time-based: 40 px/s horizontally, 25 px/s vertically. */
         uint64_t elapsed = time_us_64() / 1000u - animation_start_ms;
         bool ok = background_draw(blit, NULL,
             (int32_t)((elapsed / 25u) % BACKGROUND_WIDTH),
