@@ -4,6 +4,7 @@
 - [画面外 blit・ダブルバッファリングの調査](offscreen-blit-investigation.md)：既存 API、メモリ配置、転送量の見積もり、実機未確認事項
 - [ポリゴン・タイルスクロールデモの実現性調査](rendering-demo-feasibility.md)：走査線 fill、背景キャッシュ、合成コスト、推奨する初期仕様
 - [タイル blit 技術実証の方針更新](tile-blit-demo-policy.md)：背景最適化を採用しない構成と転送量の再見積もり
+- [モデル候補・タイル寸法の検討](model-and-tile-options.md)：市松球・Suzanne・Teapot 等の候補と128×128タイルの見積もり
 
 このフォルダには実施した調査・検証の条件、結果、考察、未確認事項を記録します。計画は `docs/` 側の別文書に置き、対応する計画があれば結果文書からリンクします。
 
