@@ -99,7 +99,7 @@ PPM は対応する画像ビューアーで開けます。プレビューは論�
 
 画面外領域とページ切替を利用する拡張の見込みは [画面外 blit・ダブルバッファリングの調査](results/offscreen-blit-investigation.md) にまとめています。現デモは表示面への直接描画で、これらの拡張は未実装・実機未確認です。
 
-fill による 3D ポリゴンと blit による背景タイルスクロールは [実現性調査](results/rendering-demo-feasibility.md) と [実装計画](rendering-demo-plan.md) を参照してください。初期案は立方体一個と不透明な背景マップのループスクロールで、これらも未実装・実機未確認です。
+fill による 3D ポリゴンと blit による背景タイルスクロールは [実現性調査](results/rendering-demo-feasibility.md) と [実装計画](rendering-demo-plan.md) を参照してください。初期案は立方体一個と、不透明タイルを毎フレーム blit で並べ直すループスクロール（背景描画の最適化なし）で、これらも未実装・実機未確認です。
 
 ## 依存ライセンス
 
