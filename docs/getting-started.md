@@ -4,7 +4,7 @@ Raspberry Pi Pico W (RP2040) の pico-sdk / C による最小の実験プロジ�
 
 - Pico の USB 端子を TinyUSB ホストとして使い、DisplayLink に提供画像4枚を使った128×128タイルのスクロール背景を表示します。
 - 2.4 GHz Wi-Fi に接続し、DHCP で取得した IPv4 アドレスを UART に出力します。同じ LAN から `ping` して通信を確認できます。
-- Wi-Fi 接続済みなら本体 LED が点灯します。今回の画面には背景だけを描き、接続状態は UART と LED で確認します。
+- Wi-Fi 接続済みなら本体 LED が点灯します。画面には背景と左上のFPS・フレーム時間を描き、接続状態は UART と LED で確認します。
 - Wi-Fi の接続は非同期で、30 秒でタイムアウト、失敗・切断後は 10 秒待って再接続します。
 - Wi-Fi 設定なし、または CYW43 初期化失敗でも描画デモを続けます。DisplayLink 未接続でも Wi-Fi は動きます。
 
@@ -82,17 +82,35 @@ DisplayLink側の表示A/Bは `0x000000` / `0x096000`、256×256アトラスは 
 8行ずつの初期転送、描画中の各タイルの間、USB転送待機中にUSB/Wi-Fiの処理を継続します。
 再接続時は素材も再転送します。USB障害・転送中の抜去への回復性は実機未確認です。
 
+## FPS・フレーム時間表示
+
+左上 `(0,0)` の192×16 pixelsを黒背景にし、biteの8×8フォントを拡大せず白で2行表示します。
+`FPS: 60.0`、`FRAME: 16.667 ms` の形式で、値は毎フレーム更新します。
+初回は直前の測定がないため `--.-` / `--.---` と表示し、再接続時もリセットします。
+
+フレーム時間は、各フレームで表示切替とflushの呼出しに成功した直後の時刻どうしの間隔です。
+背景・文字の描画指示生成、USBの送信待ち、フレーム間のUSB/Wi-Fiポーリングを含みます。
+次のフレームにその値を表示し、FPSは同じ時間の逆数を小数1桁に丸めます。
+最初の測定だけは描画開始からflush後までを使います。平滑化や更新頻度の制限は加えていません。
+
+flushは最後の非同期転送完了やモニター表示完了を待たないので、数値はアプリのフレーム送信間隔を示します。
+モニターの60 Hz走査やvblank同期の測定値ではありません。文字表示自体の負荷もこの数値に含まれます。
+
+フォントは固定サブモジュール `third_party/bite` の `bite8x8-us.bin` からASCII部分1 KiBをビルド時にC配列化します。
+通常ビルドにPython等は不要です。ライセンスは同サブモジュールの `LICENSE`（MIT）を参照してください。
+
 ## 実機なしの描画テストとプレビュー
 
-この経路には Pico SDK、ARM コンパイラ、サブモジュール、Wi-Fi 設定は不要です。ホストの C コンパイラと CMake だけで実行できます。
+この経路には Pico SDK、ARM コンパイラ、Wi-Fi 設定は不要です。フォント用のbiteサブモジュールと、ホストのCコンパイラ・CMakeが必要です。
 
 ```sh
+git submodule update --init third_party/bite
 cmake -S . -B build-host -DDEMO_HOST_ONLY=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build-host
 ctest --test-dir build-host --output-on-failure
 
-# 背景の表示画像。引数は符号付きのスクロール原点（pixels）
-./build-host/background_preview build-host/background.ppm 127 511
+# 背景とFPS表示の画像。引数はスクロール原点（pixels）と任意の直前フレーム時間（us）
+./build-host/background_preview build-host/background.ppm 127 511 16667
 ./build-host/background_preview build-host/background-negative.ppm -1 -1
 
 # 旧カラーバーのプレビュー。frame は四角形の位置に使用
@@ -100,10 +118,10 @@ ctest --test-dir build-host --output-on-failure
 ./build-host/scene_preview build-host/offline.ppm 0 offline
 ```
 
-PPM は対応する画像ビューアーで開けます。背景プレビューは同じタイル配置・クリッピング処理とRGB565素材を使い、色の丸めも反映します。
+PPM は対応する画像ビューアーで開けます。背景プレビューは同じタイル配置・クリッピング処理とRGB565素材を使い、色の丸めも反映します。プレビューのフレーム時間は指定値（省略時16,667 us）であり、ホスト描画の測定値ではありません。0を指定すると初回の未測定表示になります。
 背景テストは代表的な正負の座標、タイル・マップ境界、32 bit整数の両端について、全画素を独立した参照計算と比較します。
 被覆の漏れ・重複、矩形範囲、コピー失敗の伝播、RGB565全65,536色の展開・復元も確認します。
-旧シーンとUSB記述子のテストも維持しています。Releaseビルドでもチェックは有効です。
+FPS表示のテストでは単位・丸め、初回表示、bite字形の向き、黒背景、失敗の伝播を確認します。旧シーンとUSB記述子のテストも維持しています。Releaseビルドでもチェックは有効です。
 USBコマンドの送信、アトラスの実機配置、ページ切替、モニター互換性、無線通信そのものはこのテストの対象外です。
 
 ## 描画デモ用の画像素材
@@ -119,6 +137,8 @@ USBコマンドの送信、アトラスの実機配置、ページ切替、モ�
 | --- | --- |
 | `src/scene.c` | 旧カラーバー。ホストでの回帰テスト・プレビュー用 |
 | `src/background.c` | SDK非依存のタイル配置、クリッピング、ループスクロール |
+| `src/frame_stats.c` | SDK非依存のFPS・フレーム時間の整形と8×8文字描画 |
+| `cmake/bite-font.cmake` | 固定フォントのASCII部分をC配列へ変換 |
 | `assets/tiles/demo_tiles.c` | フラッシュへ置く四種のRGB565画像 |
 | `src/display.c` | TinyUSB ホストの接続通知、libdlo 初期化・描画・転送 |
 | `src/network.c` | CYW43/lwIP のポーリング、非同期接続・再接続、IP/LED |
@@ -126,6 +146,7 @@ USBコマンドの送信、アトラスの実機配置、ページ切替、モ�
 | `tests/scene_test.c` | ホストでの描画結果の確認 |
 | `tools/scene_preview.c` | 旧カラーバーのPPM保存 |
 | `tests/background_test.c` | 背景の画素、範囲、失敗伝播、色展開の検証 |
+| `tests/frame_stats_test.c` | FPS表示の整形・フォント字形・背景の検証 |
 | `tools/background_preview.c` | 背景をソフトウェア描画してPPMへ保存 |
 | `AGENTS.md` | コミット、テスト、実機なしの作業方針 |
 
@@ -137,12 +158,15 @@ USBコマンドの送信、アトラスの実機配置、ページ切替、モ�
 画面外領域からのblitとページ切替は実装済みですが、100 ms制限のあった版はユーザーから表示確認と「ちらつきなし」の報告があります。制限解除後の実機動作・実効FPSは未確認です。
 3Dポリゴンは未実装で、後続の方針は [実装計画](rendering-demo-plan.md) にあります。
 
+FPS表示の組込みと検証範囲は [FPS・フレーム時間表示の検証結果](results/frame-stats-validation.md) を参照してください。
+
 ## 依存ライセンス
 
 依存は Git サブモジュールのリビジョンで固定しています。
 
 - [tusb_libdlo](https://github.com/ianhan/tusb_libdlo): リポジトリ全体は GPL v2、libdlo ソースには Library GPL v2 の個別表示があります。詳細は同梱の `LICENSE` / `COPYING` を参照してください。
 - [tinyusb-EPx](https://github.com/ianhan/tinyusb-EPx): TinyUSB の派生版。同梱 `LICENSE` とファイルごとの表示を参照してください。
+- [bite](https://github.com/taka-tuos/bite): MIT。著作権表示は `Copyright (c) 2020 kagura1050(Takaki Yoda)`。同梱の `third_party/bite/LICENSE` を参照してください。
 - [pico-sdk](https://github.com/raspberrypi/pico-sdk): SDK と CYW43/lwIP などの依存にはそれぞれのライセンスが適用されます。
 
 ## USB-RGB/D の claim 失敗を調べる
