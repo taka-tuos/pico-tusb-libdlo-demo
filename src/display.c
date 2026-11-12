@@ -56,21 +56,33 @@ void display_task(bool online) {
         uint8_t addr = pending_addr;
         pending_addr = 0;
         display_addr = addr;
-        if (dlo_check_device(addr) != dlo_ok) {
-            puts("display: unsupported adapter or device check failed");
+        dlo_retcode_t err = dlo_check_device(addr);
+        if (err != dlo_ok) {
+            const char *message = dlo_strerror(err);
+            printf("display: device check failed: %u (%s)\n", (unsigned)err,
+                   message ? message : "USB error details unavailable");
             display_addr = 0;
             return;
         }
         display = dlo_claim_first_device((dlo_claim_t){0}, 1000);
+        if (!display) {
+            puts("display: claim failed; check bulk endpoint log, then reconnect or reset Pico");
+            display_addr = 0;
+            return;
+        }
+        puts("display: claimed; requesting 640x480@60");
         /* The upstream mode table requires bpp=24 for lookup; the scanout
          * option converts the selected mode to RGB565 (16 bpp). */
         dlo_mode_t mode = {
             .view = {.width = SCENE_WIDTH, .height = SCENE_HEIGHT, .bpp = 24, .base = 0},
             .refresh = 60
         };
-        if (!display || dlo_set_mode(display, &mode) != dlo_ok) {
-            puts("display: claim/mode failed; reconnect adapter or reset Pico");
-            if (display) dlo_release_device(display);
+        err = dlo_set_mode(display, &mode);
+        if (err != dlo_ok) {
+            const char *message = dlo_strerror(err);
+            printf("display: mode failed: %u (%s); reconnect or reset Pico\n",
+                   (unsigned)err, message ? message : "USB error details unavailable");
+            dlo_release_device(display);
             display = NULL;
             display_addr = 0;
             return;
