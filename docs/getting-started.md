@@ -108,3 +108,24 @@ fill による 3D ポリゴンと blit による背景タイルスクロール�
 - [tusb_libdlo](https://github.com/ianhan/tusb_libdlo): リポジトリ全体は GPL v2、libdlo ソースには Library GPL v2 の個別表示があります。詳細は同梱の `LICENSE` / `COPYING` を参照してください。
 - [tinyusb-EPx](https://github.com/ianhan/tinyusb-EPx): TinyUSB の派生版。同梱 `LICENSE` とファイルごとの表示を参照してください。
 - [pico-sdk](https://github.com/raspberrypi/pico-sdk): SDK と CYW43/lwIP などの依存にはそれぞれのライセンスが適用されます。
+
+## USB-RGB/D の claim 失敗を調べる
+
+`usb: mount 1 vid=17e9 pid=0151` は USB の列挙まで進んだことを示します。旧ログの `display: claim/mode failed` だけでは、デバイスの claim とモード設定のどちらが失敗したか区別できません。`wifi: no SSID configured` は描画のみで続行する通知で、この失敗の原因を示すものではありません。
+
+固定版 libdlo には vendor インターフェースの直後に HID 用記述子があると仮定する解析があるため、プロジェクト側で configuration 解析を差し替えています。サブモジュールは変更せず、CMake がビルドディレクトリに互換ソースを生成します。vendor インターフェースの alternate setting 0 にある bulk OUT endpoint を探します。configuration の取得上限は依存側と同じ 256 バイトです。
+
+修正版をビルド・書き込みし、UART で以下の順に進むか確認してください（アドレスと endpoint 番号は例）。
+
+```text
+display: opened bulk OUT dev=1 ep=01 packet=64
+display: claimed; requesting 640x480@60
+display: ready (640x480 request)
+```
+
+- `no bulk OUT endpoint ...`：記述子の構成・長さが想定内かを調べます。今回の USB-RGB/D の実際の記述子は未取得です。
+- `cannot open bulk OUT ...`：記述子の探索には成功しましたが、TinyUSB が endpoint を開けていません。
+- `claim failed ...`：claim 処理の失敗です。直前の endpoint ログも確認してください。endpoint が開いていてもメモリ確保などで失敗する場合があります。
+- `mode failed: ...`：claim 後のモード設定の失敗です。エラー番号と説明を含むログを確認します。
+
+この修正の確認範囲と未確認事項は [USB-RGB/D 接続失敗の調査・修正結果](results/usb-rgb-d-claim.md) を参照してください。

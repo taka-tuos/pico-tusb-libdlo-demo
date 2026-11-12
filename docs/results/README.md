@@ -1,5 +1,6 @@
 # 調査・検証結果の目次
 
+- [USB-RGB/D 接続失敗の調査・修正結果](usb-rgb-d-claim.md)：USB 記述子解析の互換修正、ビルド確認、実機未確認事項
 - [初期実装・RGB565設定の検証結果](initial-validation.md)：ホスト描画テスト、ARM ビルド、RGB565 設定、実機未確認事項
 - [画面外 blit・ダブルバッファリングの調査](offscreen-blit-investigation.md)：既存 API、メモリ配置、転送量の見積もり、実機未確認事項
 - [ポリゴン・タイルスクロールデモの実現性調査](rendering-demo-feasibility.md)：走査線 fill、背景キャッシュ、合成コスト、推奨する初期仕様
