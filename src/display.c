@@ -18,7 +18,9 @@ static dlo_view_t pages[2], atlas, glyph_atlas;
 static unsigned back_page, upload_tile, upload_row, upload_glyph;
 static uint64_t animation_start_ms;
 static uint64_t previous_submit_us;
-static uint32_t previous_frame_us;
+static uint32_t previous_frame_us, previous_drawcalls;
+/* Incremented by the instrumented libdlo command encoders. */
+uint32_t demo_dlo_command_count;
 /* Conservative application ceiling; libdlo's reported size is not a probe. */
 #ifndef DEMO_DISPLAY_MEMORY_BYTES
 #define DEMO_DISPLAY_MEMORY_BYTES 2097152u
@@ -83,17 +85,17 @@ static bool upload_step(void) {
 static bool upload_glyph_step(void) {
     service();
     if (detached) return false;
-    uint16_t pixels[64];
+    uint16_t pixels[FRAME_STATS_GLYPH_SIZE * FRAME_STATS_GLYPH_SIZE];
     if (!frame_stats_glyph(upload_glyph, pixels)) return false;
     /* Only 0x0000/0xffff: the pinned RGB565 reader preserves both exactly. */
-    dlo_fbuf_t bmp = {.width=8, .height=8, .fmt=dlo_pixfmt_rgb565,
-        .base=pixels, .stride=8};
-    dlo_dot_t dest = {.x=(upload_glyph % 16u)*8u, .y=(upload_glyph / 16u)*8u};
+    dlo_fbuf_t bmp = {.width=FRAME_STATS_GLYPH_SIZE, .height=FRAME_STATS_GLYPH_SIZE, .fmt=dlo_pixfmt_rgb565,
+        .base=pixels, .stride=FRAME_STATS_GLYPH_SIZE};
+    dlo_dot_t dest = {.x=(upload_glyph % 16u)*FRAME_STATS_GLYPH_SIZE, .y=(upload_glyph / 16u)*FRAME_STATS_GLYPH_SIZE};
     if (dlo_copy_host_bmp(display, (dlo_bmpflags_t){0}, &bmp, &glyph_atlas, &dest) != dlo_ok ||
         dlo_flush_usb(display, true) != dlo_ok) return false;
     if (++upload_glyph == FRAME_STATS_GLYPH_COUNT) {
         previous_submit_us = 0;
-        previous_frame_us = 0;
+        previous_frame_us = previous_drawcalls = 0;
         animation_start_ms = time_us_64() / 1000u;
         puts("display: glyph atlas uploaded; scrolling background ready");
     }
@@ -125,7 +127,7 @@ static bool text_blit(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned
     (void)ctx;
     service();
     if (detached) return false;
-    dlo_rect_t src = {.origin={(int32_t)sx, (int32_t)sy}, .width=8, .height=8};
+    dlo_rect_t src = {.origin={(int32_t)sx, (int32_t)sy}, .width=FRAME_STATS_GLYPH_SIZE, .height=FRAME_STATS_GLYPH_SIZE};
     dlo_dot_t dest = {.x=(int32_t)dx, .y=(int32_t)dy};
     return dlo_copy_rect(display, &glyph_atlas, &src, &pages[back_page], &dest) == dlo_ok;
 }
@@ -218,11 +220,12 @@ void display_task(bool online) {
          * Keep motion time-based: 40 px/s horizontally, 25 px/s vertically. */
         uint64_t frame_start = time_us_64();
         uint64_t elapsed = frame_start / 1000u - animation_start_ms;
+        demo_dlo_command_count = 0;
         bool ok = background_draw(blit, NULL,
             (int32_t)((elapsed / 25u) % BACKGROUND_WIDTH),
             (int32_t)((elapsed / 40u) % BACKGROUND_HEIGHT));
         if (ok) ok = cube_draw(polygon_fill, NULL, (uint32_t)(elapsed % 180000u));
-        if (ok) ok = frame_stats_draw(text_blit, NULL, previous_frame_us);
+        if (ok) ok = frame_stats_draw(text_blit, NULL, previous_frame_us, previous_drawcalls);
         if (ok && !detached) ok = dlo_set_view_base(display, pages[back_page].base) == dlo_ok;
         else ok = false;
         if (ok) ok = dlo_flush_usb(display, true) == dlo_ok;
@@ -236,6 +239,7 @@ void display_task(bool online) {
             uint64_t duration = now - (previous_submit_us ? previous_submit_us : frame_start);
             previous_frame_us = duration > UINT32_MAX ? UINT32_MAX : (uint32_t)duration;
             previous_submit_us = now;
+            previous_drawcalls = demo_dlo_command_count;
             back_page ^= 1u;
         }
     }

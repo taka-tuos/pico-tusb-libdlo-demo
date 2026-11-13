@@ -16,3 +16,5 @@ get_target_property(dlo_sources tusb_libdlo INTERFACE_SOURCES)
 list(REMOVE_ITEM dlo_sources "${dlo_usb_upstream}")
 list(APPEND dlo_sources "${CMAKE_CURRENT_BINARY_DIR}/dlo_usb_compat.c")
 set_property(TARGET tusb_libdlo PROPERTY INTERFACE_SOURCES "${dlo_sources}")
+
+include("${CMAKE_CURRENT_LIST_DIR}/libdlo-command-stats.cmake")
