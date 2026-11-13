@@ -10,6 +10,8 @@
 - [描画デモ用画像素材の変換・検証結果](image-assets-validation.md)：下寄せ切り出し、RGB565データとPNGの一致、再生成・コンパイル確認
 - [背景スクロールの実装・検証結果](background-scroll-validation.md)：画像タイルの組込み、画素テスト、ARMビルド、実機未確認事項
 
+- [16dotフォント・libdloコマンド数表示の検証結果](frame-stats-16dot-validation.md)：アトラス拡大、プロトコルコマンド計数、時間平均、ホスト・ARMビルド
+
 - [FPS・フレーム時間表示の検証結果](frame-stats-validation.md)：biteのRGB565グリフアトラス・Blit、計測区間、ホストテスト、ARMビルド
 
 - [回転立方体の実装・検証結果](cube-validation.md)：6色の透視投影、裏面除去・Zソート・走査線fill、ホストテスト、ARMビルド
