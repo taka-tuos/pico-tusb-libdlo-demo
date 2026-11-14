@@ -21,8 +21,13 @@ static bool blit(void *ctx, unsigned tile, unsigned sx, unsigned sy,
     }
     return true;
 }
-static bool text_blit(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned dy) {
+static bool count_text(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned dy) {
+    (void)sx; (void)sy; (void)dx; (void)dy;
     *(uint32_t *)ctx += FRAME_STATS_GLYPH_SIZE;
+    return true;
+}
+static bool text_blit(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned dy) {
+    count_text(ctx, sx, sy, dx, dy);
     for (unsigned y=0; y<FRAME_STATS_GLYPH_SIZE; ++y) for (unsigned x=0; x<FRAME_STATS_GLYPH_SIZE; ++x) {
         unsigned char v = glyph_atlas[sy+y][sx+x] ? 255 : 0;
         pixels[dy+y][dx+x][0]=v; pixels[dy+y][dx+x][1]=v; pixels[dy+y][dx+x][2]=v;
@@ -62,9 +67,13 @@ int main(int argc, char **argv) {
     /* Preview only: model the pinned RGB565 encoder; frame_us is supplied. */
     uint32_t drawcalls = 0;
     if (!background_draw(blit, &drawcalls, x, y) ||
-        !cube_draw(polygon_fill, &drawcalls, (uint32_t)cube_ms) ||
+        !cube_draw(polygon_fill, &drawcalls, (uint32_t)cube_ms)) return 1;
+    /* Model the preceding frame with the same scene and an initial overlay.
+     * Use the real text path to count glyphs instead of assuming padded rows. */
+    uint32_t previous_calls = drawcalls + 9u;
+    if (!frame_stats_draw(count_text, &previous_calls, 0, 0) ||
         !frame_stats_draw(text_blit, &drawcalls, (uint32_t)frame_us,
-            frame_us ? drawcalls + FRAME_STATS_COLS * FRAME_STATS_ROWS * FRAME_STATS_GLYPH_SIZE + 9u : 0)) return 1;
+            frame_us ? previous_calls : 0)) return 1;
     FILE *out = fopen(argv[1], "wb");
     if (!out) { perror(argv[1]); return 1; }
     bool ok = fprintf(out, "P6\n%u %u\n255\n", SCENE_WIDTH, SCENE_HEIGHT) > 0;

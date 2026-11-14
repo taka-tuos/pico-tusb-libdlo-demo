@@ -20,6 +20,32 @@ static bool blit(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned dy) 
         pixels[dy+y][dx+x]=atlas[sy+y][sx+x] ? 0xffffff : 0;
     return true;
 }
+/* A fresh scene must survive to the right of every line, including after
+ * the displayed values shrink. Spaces inside the text remain opaque. */
+static void check_text(uint32_t us, uint32_t commands) {
+    char lines[FRAME_STATS_ROWS][FRAME_STATS_COLS+1];
+    frame_stats_format(us, commands, lines);
+    memset(covered, 0, sizeof(covered));
+    for (unsigned y=0; y<FRAME_STATS_HEIGHT; ++y)
+        for (unsigned x=0; x<FRAME_STATS_WIDTH; ++x) pixels[y][x]=0x123456;
+    calls=0;
+    CHECK(frame_stats_draw(blit,pixels,us,commands));
+    unsigned expected=0;
+    for (unsigned row=0; row<FRAME_STATS_ROWS; ++row) {
+        unsigned length=(unsigned)strlen(lines[row]);
+        expected+=length;
+        for (unsigned col=0; col<FRAME_STATS_COLS; ++col) {
+            CHECK(covered[row][col] == (col < length));
+            for (unsigned y=0; y<FRAME_STATS_GLYPH_SIZE; ++y)
+                for (unsigned x=0; x<FRAME_STATS_GLYPH_SIZE; ++x) {
+                    uint32_t pixel=pixels[row*FRAME_STATS_GLYPH_SIZE+y][col*FRAME_STATS_GLYPH_SIZE+x];
+                    if (col >= length) CHECK(pixel==0x123456);
+                    else if (lines[row][col]==' ') CHECK(pixel==0);
+                }
+        }
+    }
+    CHECK(calls==expected);
+}
 int main(void) {
     uint16_t glyph[FRAME_STATS_GLYPH_SIZE * FRAME_STATS_GLYPH_SIZE];
     CHECK(!frame_stats_glyph(128, glyph) && !frame_stats_glyph(0, NULL));
@@ -47,18 +73,16 @@ int main(void) {
     CHECK(!strcmp(lines[3], "CALL: --.--- us"));
     frame_stats_format(0,0,lines);
     CHECK(!strcmp(lines[2], "DRAWCALL: --") && !strcmp(lines[3], "CALL: --.--- us"));
-    CHECK(frame_stats_draw(blit,pixels,16667,1000) && calls==96);
-    for(unsigned y=0;y<FRAME_STATS_ROWS;++y)for(unsigned x=0;x<FRAME_STATS_COLS;++x)CHECK(covered[y][x]==1);
+    check_text(16667,1000);
+    CHECK(calls==54);
     /* bite's F, expanded into 2x2 blocks: check orientation and exact size. */
     const unsigned char f[8]={0xfe,0x80,0x80,0xfc,0x80,0x80,0x80,0};
     for(unsigned y=0;y<FRAME_STATS_GLYPH_SIZE;++y)for(unsigned x=0;x<FRAME_STATS_GLYPH_SIZE;++x)
         CHECK(pixels[y][x]==((f[y/2]&(128u>>(x/2)))?0xffffffu:0));
-    memset(covered,0,sizeof(covered));
-    CHECK(frame_stats_draw(blit,pixels,0,0));
-    for(unsigned y=0;y<FRAME_STATS_HEIGHT;++y)for(unsigned x=21*FRAME_STATS_GLYPH_SIZE;x<FRAME_STATS_WIDTH;++x)
-        CHECK(pixels[y][x]==0);
+    check_text(UINT32_MAX,1);
+    check_text(0,0);
     memset(covered,0,sizeof(covered)); calls=0;fail_at=3; CHECK(!frame_stats_draw(blit,pixels,16667,1000) && calls==3);
     CHECK(!frame_stats_draw(NULL,pixels,1,1));
-    puts("frame stats: formatting, RGB565 glyph atlas, 96 blits, opaque panel and errors OK");
+    puts("frame stats: formatting, RGB565 glyph atlas, text-only blits, untouched margins and errors OK");
     return 0;
 }

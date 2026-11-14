@@ -17,6 +17,6 @@ void frame_stats_format(uint32_t previous_us, uint32_t previous_calls,
 bool frame_stats_glyph(unsigned code, uint16_t pixels[FRAME_STATS_GLYPH_SIZE * FRAME_STATS_GLYPH_SIZE]);
 /* All copies are 16x16, with source coordinates relative to the glyph atlas. */
 typedef bool (*frame_stats_blit_fn)(void *ctx, unsigned sx, unsigned sy, unsigned dx, unsigned dy);
-/* Copy all 24 cells per line, including spaces, so the panel stays opaque. */
+/* Copy only the text, including internal spaces; redraw the scene first. */
 bool frame_stats_draw(frame_stats_blit_fn blit, void *ctx, uint32_t previous_us, uint32_t previous_calls);
 #endif
