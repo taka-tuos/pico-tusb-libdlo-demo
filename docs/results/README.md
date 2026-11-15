@@ -1,5 +1,6 @@
 # 調査・検証結果の目次
 
+- [元 libdlo・DL-1xx の透過機能と未解明命令の調査](displaylink-transparency-investigation.md)：Sビットの処理、モード表35個の復号、未知opcode・色モード・実機探索の候補
 - [USB-RGB/D 接続失敗の調査・修正結果](usb-rgb-d-claim.md)：USB 記述子解析の互換修正、ビルド確認、ユーザーによる実機表示確認と未確認事項
 - [初期実装・RGB565設定の検証結果](initial-validation.md)：ホスト描画テスト、ARM ビルド、RGB565 設定、実機未確認事項
 - [画面外 blit・ダブルバッファリングの調査](offscreen-blit-investigation.md)：既存 API、メモリ配置、転送量の見積もり、実機未確認事項
