@@ -1,6 +1,6 @@
 # 調査・検証結果の目次
 
-- [FDX1521T の RS-232C タッチ通信の初期調査](fdx1521t-rs232-investigation.md) — EIZO・GeneralTouch の資料、通信形式の候補、Linux PC での受信確認
+- [FDX1521T の RS-232C タッチ通信の初期調査](fdx1521t-rs232-investigation.md) — EIZO・GeneralTouch の資料、Linux PC で実測したボーレート、フレーム形式、座標
 - [Pico W汎用基板のリソース・周辺機器・音源の調査](pico-w-expansion-resources.md) — 現行デモのFlash・RAM、Wii入力・SD・CAN・RS-232のピン候補、I²Sと外付け音源の比較
 - [元 libdlo・DL-1xx の透過機能と未解明命令の調査](displaylink-transparency-investigation.md)：Sビットの処理、モード表35個の復号、未知opcode・色モード・実機探索の候補
 - [USB-RGB/D 接続失敗の調査・修正結果](usb-rgb-d-claim.md)：USB 記述子解析の互換修正、ビルド確認、ユーザーによる実機表示確認と未確認事項
